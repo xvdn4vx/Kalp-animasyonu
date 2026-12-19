@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kalp Eğrisi Animasyonu | (x² + y² - 1)³ - x²y³ = 0</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter, STIX Two Text (denklem) & Playfair Display (baş harfler) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=STIX+Two+Text:ital,wght@0,500;0,700;1,500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            /* Varsayılan Neon Yeşil: Hue 142°, Saturation 85% */
+            --hue: 142;
+            --sat: 85%;
+            --accent: hsl(var(--hue), var(--sat), 50%);
+            --accent-bright: hsl(var(--hue), var(--sat), 65%);
+            --accent-soft: hsl(var(--hue), var(--sat), 80%);
+            --accent-bg: hsla(var(--hue), var(--sat), 50%, 0.16);
+            --accent-border: hsla(var(--hue), var(--sat), 55%, 0.35);
+            --accent-glow: hsla(var(--hue), var(--sat), 50%, 0.65);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #09090b;
+            color: #f4f4f5;
+            overflow-x: hidden;
+        }
+        .math-font {
+            font-family: 'STIX Two Text', serif;
+        }
+
+        /* Genel Kaydırıcı (Range Slider) Tasarımı */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: #27272a;
+            height: 8px;
+            border-radius: 9999px;
+            outline: none;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--accent-bright);
+            border: 2px solid #ffffff;
+            cursor: pointer;
+            box-shadow: 0 0 12px var(--accent-glow);
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--accent-bright);
+            border: 2px solid #ffffff;
+            cursor: pointer;
+            box-shadow: 0 0 12px var(--accent-glow);
+            transition: transform 0.15s ease;
+        }
+
+        /* Renk Tonu (Hue) Kaydırıcısı Gökkuşağı Çubuğu */
+        #hueSlider {
+            background: linear-gradient(
+                to right,
+                hsl(0, 85%, 55%),
+                hsl(60, 85%, 55%),
+                hsl(120, 85%, 55%),
+                hsl(180, 85%, 55%),
+                hsl(240, 85%, 55%),
+                hsl(300, 85%, 55%),
+                hsl(360, 85%, 55%)
+            );
+        }
+
+        /* Doygunluk (Saturation) Kaydırıcısı Dinamik Çubuğu */
+        #satSlider {
+            background: linear-gradient(
+                to right,
+                hsl(var(--hue), 0%, 55%),
+                hsl(var(--hue), 100%, 50%)
+            );
+        }
+
+        /* Metin giriş kutusu odaklanma vurgusu */
+        .dynamic-input:focus {
+            border-color: var(--accent-bright);
+            box-shadow: 0 0 0 2px var(--accent-bg);
+        }
+
+        .dynamic-accent-bg {
+            background-color: var(--accent);
+            box-shadow: 0 0 20px -4px var(--accent-glow);
+        }
+        .dynamic-accent-bg:hover {
+            filter: brightness(1.1);
+        }
+        .dynamic-accent-text {
+            color: var(--accent-bright);
+        }
+        .dynamic-accent-soft-text {
+            color: var(--accent-soft);
+        }
+        .dynamic-card-border {
+            border-color: var(--accent-border);
+            box-shadow: 0 0 25px -6px var(--accent-bg);
+        }
+        .dynamic-dot {
+            background-color: var(--accent-bright);
+            box-shadow: 0 0 12px var(--accent);
+        }
+
+        canvas {
+            display: block;
+            touch-action: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between p-4 sm:p-6 bg-zinc-950">
+
+    <!-- Üst Başlık ve Denklem Gösterimi -->
+    <header class="w-full max-w-5xl flex flex-col sm:flex-row items-center justify-between gap-4 mb-4">
+        <div class="text-center sm:text-left">
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white flex items-center justify-center sm:justify-start gap-2.5">
+                <span class="inline-block w-3 h-3 rounded-full dynamic-dot animate-pulse"></span>
+                Kalp Eğrisi Grafiği
+            </h1>
+            <p class="text-xs sm:text-sm text-zinc-400 mt-0.5">Örtük Denklem (Implicit Curve) Animasyonu</p>
+        </div>
+
+        <!-- Şık Matematiksel Denklem Kartı -->
+        <div class="px-5 py-2.5 rounded-2xl bg-[#111116]/90 border dynamic-card-border backdrop-blur-md transition-colors duration-150">
+            <p class="math-font text-lg sm:text-2xl dynamic-accent-soft-text tracking-wide">
+                (<i>x</i><sup>2</sup> + <i>y</i><sup>2</sup> &minus; 1)<sup>3</sup> &minus; <i>x</i><sup>2</sup><i>y</i><sup>3</sup> = 0
+            </p>
+        </div>
+    </header>
+
+    <!-- Ana Grafik ve Kontrol Paneli Alanı -->
+    <main class="w-full max-w-5xl flex-1 flex flex-col lg:flex-row gap-4 sm:gap-6 items-stretch justify-center min-h-[420px]">
+        
+        <!-- Canvas Kapsayıcısı -->
+        <div id="canvasContainer" class="relative flex-1 min-h-[380px] sm:min-h-[540px] rounded-2xl bg-[#111116] border border-zinc-800/80 shadow-2xl overflow-hidden flex items-center justify-center">
+            <canvas id="heartCanvas" class="w-full h-full"></canvas>
+            
+            <!-- Sol Üst Anlık Koordinat Rozeti -->
+            <div class="absolute top-3 left-3 px-3 py-1.5 rounded-xl bg-zinc-950/80 border border-zinc-800 text-[11px] sm:text-xs text-zinc-300 backdrop-blur-sm pointer-events-none flex items-center gap-2">
+                <span id="coordReadout" class="font-mono dynamic-accent-soft-text">(x: 0.00, y: 0.00)</span>
+            </div>
+
+            <!-- Sağ Üst İlerleme Yüzdesi -->
+            <div class="absolute top-3 right-3 px-3 py-1.5 rounded-xl bg-zinc-950/80 border border-zinc-800 text-[11px] sm:text-xs font-medium text-zinc-300 backdrop-blur-sm pointer-events-none">
+                İlerleme: <span id="progressText" class="dynamic-accent-text font-mono">0%</span>
+            </div>
+        </div>
+
+        <!-- Yan Kontrol Paneli (Mobilde Alta Geçer) -->
+        <aside class="w-full lg:w-80 rounded-2xl bg-zinc-900/80 border border-zinc-800/80 p-5 flex flex-col justify-between gap-4 backdrop-blur-md shadow-xl">
+            <div class="space-y-4">
+                <!-- Panel Başlığı -->
+                <div class="border-b border-zinc-800 pb-2.5 flex items-center justify-between">
+                    <h2 class="text-sm font-semibold uppercase tracking-wider text-zinc-400">Kontroller</h2>
+                    <span id="colorPreviewPill" class="w-5 h-5 rounded-full border border-white/40 shadow-sm" title="Aktif Renk"></span>
+                </div>
+
+                <!-- Oynat/Duraklat ve Yeniden Başlat Butonları -->
+                <div class="grid grid-cols-2 gap-3">
+                    <button id="playPauseBtn" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl dynamic-accent-bg active:scale-95 text-white font-medium text-sm transition-all">
+                        <svg id="playIcon" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M8 5v14l11-7z"/>
+                        </svg>
+                        <svg id="pauseIcon" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+                        </svg>
+                        <span id="playPauseText">Duraklat</span>
+                    </button>
+
+                    <button id="restartBtn" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-100 font-medium text-sm transition-all border border-zinc-700/60">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                        </svg>
+                        <span>Yeniden</span>
+                    </button>
+                </div>
+
+                <!-- Kalp İçi Baş Harfler Bölümü -->
+                <div class="space-y-3 pt-2 border-t border-zinc-800/80">
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between text-xs sm:text-sm">
+                            <label for="initialsInput" class="text-zinc-300 font-medium">Kalp İçi Baş Harfler</label>
+                            <span class="text-[10px] text-zinc-500">Maks. 10 karakter</span>
+                        </div>
+                        <input
+                            type="text"
+                            id="initialsInput"
+                            maxlength="10"
+                            placeholder="Örn: E Y veya EY"
+                            class="dynamic-input w-full px-3.5 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-500 outline-none transition-all text-center font-semibold tracking-wider"
+                        >
+                        <!-- Otomatik ∞ Ekleme Anahtarı -->
+                        <label class="flex items-center justify-between pt-1 cursor-pointer select-none">
+                            <span class="text-xs text-zinc-300 font-medium">Araya <span class="dynamic-accent-text font-bold text-sm">∞</span> Ekle</span>
+                            <div class="relative inline-flex items-center">
+                                <input type="checkbox" id="autoInfinityToggle" checked class="sr-only peer">
+                                <div class="w-9 h-5 bg-zinc-800 border border-zinc-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-zinc-400 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--accent)] peer-checked:border-[var(--accent-bright)] peer-checked:after:bg-white"></div>
+                            </div>
+                        </label>
+                    </div>
+
+                    <!-- Metin Boyutu Kaydırıcısı -->
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between text-xs">
+                            <label for="fontSizeSlider" class="text-zinc-300 font-medium">Harf Boyutu</label>
+                            <span id="fontSizeValue" class="font-mono dynamic-accent-text font-semibold">42px</span>
+                        </div>
+                        <input type="range" id="fontSizeSlider" min="20" max="72" step="1" value="42" class="w-full">
+                    </div>
+
+                    <!-- Harf Belirme Seçeneği -->
+                    <div class="space-y-1.5">
+                        <p class="text-xs text-zinc-300 font-medium">Harflerin Görünümü</p>
+                        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-zinc-950 border border-zinc-800">
+                            <button id="textFadeBtn" class="py-1.5 px-2 rounded-lg text-[11px] font-medium transition-all bg-zinc-800 text-white shadow-sm">
+                                Çizimde Belirsin
+                            </button>
+                            <button id="textAlwaysBtn" class="py-1.5 px-2 rounded-lg text-[11px] font-medium transition-all text-zinc-400 hover:text-zinc-200">
+                                Hemen Görünsün
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Renk ve Doygunluk Ayarları -->
+                <div class="space-y-3 pt-2 border-t border-zinc-800/80">
+                    <!-- Renk Tonu (Hue) -->
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between text-xs">
+                            <label for="hueSlider" class="text-zinc-300 font-medium">Renk Tonu (Hue)</label>
+                            <span id="hueValue" class="font-mono dynamic-accent-text font-semibold">142°</span>
+                        </div>
+                        <input type="range" id="hueSlider" min="0" max="360" step="1" value="142" class="w-full">
+                    </div>
+
+                    <!-- Doygunluk (Saturation) -->
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between text-xs">
+                            <label for="satSlider" class="text-zinc-300 font-medium">Doygunluk (Saturation)</label>
+                            <span id="satValue" class="font-mono dynamic-accent-text font-semibold">85%</span>
+                        </div>
+                        <input type="range" id="satSlider" min="0" max="100" step="1" value="85" class="w-full">
+                    </div>
+                </div>
+
+                <!-- Hız Ayarı -->
+                <div class="space-y-1.5 pt-2 border-t border-zinc-800/80">
+                    <div class="flex items-center justify-between text-xs">
+                        <label for="speedSlider" class="text-zinc-300 font-medium">Çizim Hızı</label>
+                        <span id="speedValue" class="font-mono dynamic-accent-text font-semibold">1.0x</span>
+                    </div>
+                    <input type="range" id="speedSlider" min="0.2" max="4.0" step="0.1" value="1.0" class="w-full">
+                </div>
+
+                <!-- Çizim Modu Seçimi -->
+                <div class="space-y-1.5 pt-2 border-t border-zinc-800/80">
+                    <p class="text-xs text-zinc-300 font-medium">Çizim Modu</p>
+                    <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-zinc-950 border border-zinc-800">
+                        <button id="modeLineBtn" class="py-1.5 px-2.5 rounded-lg text-xs font-medium transition-all bg-zinc-800 text-white shadow-sm">
+                            Sadece Çizgi
+                        </button>
+                        <button id="modeFillBtn" class="py-1.5 px-2.5 rounded-lg text-xs font-medium transition-all text-zinc-400 hover:text-zinc-200">
+                            Dolguyla Birlikte
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bilgi Kutusu -->
+            <div class="rounded-xl bg-zinc-950/60 border border-zinc-800/70 p-3 text-[11px] text-zinc-400 leading-relaxed">
+                <span class="dynamic-accent-text font-semibold">Kutupsal Çözüm:</span> Eğri <span class="font-mono text-zinc-300">&theta; &in; [0, 2&pi;]</span> boyunca orijin merkezli açı taramasıyla çözüldüğü için dikey teğet noktalarında kopma veya hatalı çizgi oluşmaz.
+            </div>
+        </aside>
+    </main>
+
+    <!-- Alt Bilgi -->
+    <footer class="w-full max-w-5xl mt-4 text-center text-[11px] text-zinc-600">
+        HTML5 Canvas ile kutupsal bisection yöntemi kullanılarak kesintisiz çizilmiştir.
+    </footer>
+
+    <script>
+        /**
+         * Kalp Eğrisi Animasyon Uygulaması (Renk, Doygunluk & Baş Harf Ayarlı)
+         * Örtük Denklem: (x² + y² - 1)³ - x²y³ = 0
+         * Kutupsal Form: F(r) = (r² - 1)³ - r⁵ * cos²(θ) * sin³(θ) = 0
+         */
+
+        const canvas = document.getElementById('heartCanvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('canvasContainer');
+        const rootEl = document.documentElement;
+
+        // Arayüz Elemanları
+        const playPauseBtn = document.getElementById('playPauseBtn');
+        const playIcon = document.getElementById('playIcon');
+        const pauseIcon = document.getElementById('pauseIcon');
+        const playPauseText = document.getElementById('playPauseText');
+        const restartBtn = document.getElementById('restartBtn');
+        const speedSlider = document.getElementById('speedSlider');
+        const speedValue = document.getElementById('speedValue');
+        const hueSlider = document.getElementById('hueSlider');
+        const hueValue = document.getElementById('hueValue');
+        const satSlider = document.getElementById('satSlider');
+        const satValue = document.getElementById('satValue');
+        const colorPreviewPill = document.getElementById('colorPreviewPill');
+        const modeLineBtn = document.getElementById('modeLineBtn');
+        const modeFillBtn = document.getElementById('modeFillBtn');
+        const coordReadout = document.getElementById('coordReadout');
+        const progressText = document.getElementById('progressText');
+
+        // Yeni Baş Harf Elemanları
+        const initialsInput = document.getElementById('initialsInput');
+        const autoInfinityToggle = document.getElementById('autoInfinityToggle');
+        const fontSizeSlider = document.getElementById('fontSizeSlider');
+        const fontSizeValue = document.getElementById('fontSizeValue');
+        const textFadeBtn = document.getElementById('textFadeBtn');
+        const textAlwaysBtn = document.getElementById('textAlwaysBtn');
+
+        // Uygulama Durumu (State)
+        let isPlaying = true;
+        let drawMode = 'line';       // 'line' veya 'fill'
+        let textMode = 'fade';       // 'fade' (çizim bitince belirsin) veya 'always' (hemen görünsün)
+        let speedMultiplier = 1.0;
+        let currentHue = 142;        // Başlangıç: Neon Yeşil
+        let currentSat = 85;         // Başlangıç: %85 Doygunluk
+        let initialsText = '';       // Kalp içi baş harfler
+        let autoInfinity = true;     // Baş harflerin arasına otomatik ∞ ekle
+        let initialsSize = 42;       // Yazı boyutu (px)
+        let animationProgress = 0;
+        let animationFrameId = null;
+
+        // Canvas Boyut ve Ölçek Değişkenleri
+        let width = 0;
+        let height = 0;
+        let dpr = window.devicePixelRatio || 1;
+        let scale = 1;
+        let originX = 0;
+        let originY = 0;
+
+        /**
+         * Kutupsal denklem: F(r) = (r² - 1)³ - r⁵ * cos²(θ) * sin³(θ)
+         * Her θ açısı için (0,0) noktasından çıkan ışın kalp eğrisini tam olarak 1 kez keser.
+         */
+        function polarHeartFunc(r, c2s3) {
+            const r2 = r * r;
+            const term1 = (r2 - 1);
+            return (term1 * term1 * term1) - (r2 * r2 * r) * c2s3;
+        }
+
+        // Bisection (İkiye Bölme) Yöntemi ile Belirli Bir θ İçin r > 0 Kökünü Bulma
+        function findRadiusForAngle(theta, iterations = 32) {
+            const cosT = Math.cos(theta);
+            const sinT = Math.sin(theta);
+            const c2s3 = (cosT * cosT) * (sinT * sinT * sinT);
+
+            let low = 0.0;
+            let high = 2.0;
+
+            for (let i = 0; i < iterations; i++) {
+                const mid = (low + high) * 0.5;
+                if (polarHeartFunc(mid, c2s3) < 0) {
+                    low = mid;
+                } else {
+                    high = mid;
+                }
+            }
+            return (low + high) * 0.5;
+        }
+
+        // 0'dan 2π'ye Kadar Pürüzsüz, Kapalı ve Kesintisiz Nokta Dizisi Üret
+        function generateHeartPointsPolar(steps = 1200) {
+            const points = [];
+            for (let i = 0; i <= steps; i++) {
+                const theta = (i / steps) * Math.PI * 2;
+                const r = findRadiusForAngle(theta);
+                const x = r * Math.cos(theta);
+                const y = r * Math.sin(theta);
+                points.push({ x, y });
+            }
+            return points;
+        }
+
+        const curvePoints = generateHeartPointsPolar(1200);
+
+        // CSS Renk Değişkenlerini Anlık Güncelle
+        function applyColorTheme() {
+            rootEl.style.setProperty('--hue', currentHue);
+            rootEl.style.setProperty('--sat', `${currentSat}%`);
+            hueValue.textContent = `${currentHue}°`;
+            satValue.textContent = `${currentSat}%`;
+            colorPreviewPill.style.backgroundColor = `hsl(${currentHue}, ${currentSat}%, 52%)`;
+            colorPreviewPill.style.boxShadow = `0 0 12px hsla(${currentHue}, ${currentSat}%, 52%, 0.75)`;
+
+            if (drawMode === 'fill') {
+                modeFillBtn.style.backgroundColor = `hsla(${currentHue}, ${currentSat}%, 45%, 0.9)`;
+            }
+        }
+
+        // Matematiksel Koordinatı Canvas Piksel Koordinatına Çevir
+        function toCanvasX(x) {
+            return originX + x * scale;
+        }
+
+        function toCanvasY(y) {
+            return originY - y * scale;
+        }
+
+        // Canvas Boyutunu Güncelle (Duyarlı ve Keskin Görünüm)
+        function resizeCanvas() {
+            const rect = container.getBoundingClientRect();
+            width = rect.width;
+            height = rect.height;
+
+            canvas.width = Math.floor(width * dpr);
+            canvas.height = Math.floor(height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            originX = width / 2;
+            originY = height / 2 + height * 0.04;
+            const minDim = Math.min(width, height);
+            scale = minDim / 3.4;
+
+            drawFrame();
+        }
+
+        // Koordinat Sistemini (Izgara, Eksenler, Etiketler) Çiz
+        function drawCoordinateSystem() {
+            ctx.save();
+
+            // Arka plan ızgarası
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.055)';
+            ctx.lineWidth = 1;
+
+            const step = 0.5;
+            const maxRange = 5;
+
+            ctx.beginPath();
+            for (let x = -maxRange; x <= maxRange; x += step) {
+                const cx = toCanvasX(x);
+                if (cx >= 0 && cx <= width) {
+                    ctx.moveTo(cx, 0);
+                    ctx.lineTo(cx, height);
+                }
+            }
+            for (let y = -maxRange; y <= maxRange; y += step) {
+                const cy = toCanvasY(y);
+                if (cy >= 0 && cy <= height) {
+                    ctx.moveTo(0, cy);
+                    ctx.lineTo(width, cy);
+                }
+            }
+            ctx.stroke();
+
+            // Ana x ve y Eksenleri
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(0, originY);
+            ctx.lineTo(width, originY);
+            ctx.moveTo(originX, 0);
+            ctx.lineTo(originX, height);
+            ctx.stroke();
+
+            // Eksen Etiketleri ve Sayılar
+            ctx.fillStyle = 'rgba(161, 161, 170, 0.85)';
+            ctx.font = '11px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+
+            for (let x = -1.5; x <= 1.5; x += 0.5) {
+                if (Math.abs(x) < 0.01) continue;
+                const cx = toCanvasX(x);
+                if (cx > 16 && cx < width - 16) {
+                    ctx.beginPath();
+                    ctx.moveTo(cx, originY - 4);
+                    ctx.lineTo(cx, originY + 4);
+                    ctx.stroke();
+                    ctx.fillText(x.toString(), cx, originY + 8);
+                }
+            }
+
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+            for (let y = -1.5; y <= 1.5; y += 0.5) {
+                if (Math.abs(y) < 0.01) continue;
+                const cy = toCanvasY(y);
+                if (cy > 16 && cy < height - 16) {
+                    ctx.beginPath();
+                    ctx.moveTo(originX - 4, cy);
+                    ctx.lineTo(originX + 4, cy);
+                    ctx.stroke();
+                    ctx.fillText(y.toString(), originX - 8, cy);
+                }
+            }
+
+            // Eksen İsimleri (x ve y)
+            ctx.fillStyle = `hsla(${currentHue}, ${currentSat}%, 68%, 0.92)`;
+            ctx.font = 'italic 600 14px "STIX Two Text", serif';
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'bottom';
+            ctx.fillText('x', width - 12, originY - 8);
+
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'top';
+            ctx.fillText('y', originX + 10, 10);
+
+            // Orijin (0)
+            ctx.fillStyle = 'rgba(161, 161, 170, 0.7)';
+            ctx.font = '11px Inter, sans-serif';
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'top';
+            ctx.fillText('0', originX - 6, originY + 6);
+
+            ctx.restore();
+        }
+
+        // Kalbin Tam Ortasındaki Neon Parıltılı Baş Harfleri Çiz
+        function formatInitialsText(raw) {
+            const trimmed = raw.trim();
+            if (!trimmed || !autoInfinity) return trimmed;
+
+            // Kullanıcı zaten ∞ yazdıysa dokunma
+            if (trimmed.includes('∞')) return trimmed;
+
+            // "&", "+", "-" gibi ayırıcılar varsa " ∞ " ile değiştir
+            if (/\s*[&+\-/,]\s*/.test(trimmed)) {
+                return trimmed.replace(/\s*[&+\-/,]\s*/g, ' ∞ ');
+            }
+
+            // Boşlukla ayrılmış kelime/harf varsa (örn: "A Y" veya "Ali Ayşe")
+            if (/\s+/.test(trimmed)) {
+                return trimmed.replace(/\s+/g, ' ∞ ');
+            }
+
+            // Bitişik tam 2 karakter girildiyse (örn: "AY" -> "A ∞ Y")
+            if (trimmed.length === 2) {
+                return `${trimmed[0]} ∞ ${trimmed[1]}`;
+            }
+
+            return trimmed;
+        }
+
+        function drawInitials(progressRatio) {
+            const text = formatInitialsText(initialsText);
+            if (!text) return;
+
+            let opacity = 1.0;
+            if (textMode === 'fade') {
+                // Çizimin %60'ından sonra yumuşakça belirir (%100'de tam görünür)
+                if (progressRatio < 0.6) {
+                    opacity = 0;
+                } else {
+                    opacity = (progressRatio - 0.6) / 0.4;
+                }
+            }
+
+            if (opacity <= 0.01) return;
+
+            ctx.save();
+            ctx.globalAlpha = opacity;
+            ctx.font = `italic 700 ${initialsSize}px "Playfair Display", serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            // Kalbin görsel merkezi orijinden biraz yukarıdadır (y ≈ 0.14)
+            const textX = originX;
+            const textY = originY - scale * 0.14;
+
+            // Dış neon parıltı
+            ctx.shadowColor = `hsl(${currentHue}, ${currentSat}%, 52%)`;
+            ctx.shadowBlur = 22;
+            ctx.fillStyle = `hsl(${currentHue}, ${Math.min(currentSat, 90)}%, 94%)`;
+            ctx.fillText(text, textX, textY);
+
+            // Keskin iç parlaklık
+            ctx.shadowBlur = 8;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(text, textX, textY);
+
+            ctx.restore();
+        }
+
+        // Kalp Eğrisini ve Animasyon İzleme Noktasını Çiz
+        function drawFrame() {
+            ctx.clearRect(0, 0, width, height);
+
+            // 1. Koordinat sistemini çiz
+            drawCoordinateSystem();
+
+            const total = curvePoints.length;
+            const currentIndex = Math.min(Math.floor(animationProgress), total - 1);
+            const progressRatio = currentIndex / (total - 1);
+
+            if (currentIndex >= 1) {
+                ctx.save();
+
+                // 2. Eğri Yolunu Oluştur (Tek Kesintisiz Döngü)
+                ctx.beginPath();
+                ctx.moveTo(toCanvasX(curvePoints[0].x), toCanvasY(curvePoints[0].y));
+                for (let i = 1; i <= currentIndex; i++) {
+                    ctx.lineTo(toCanvasX(curvePoints[i].x), toCanvasY(curvePoints[i].y));
+                }
+
+                const isComplete = currentIndex >= total - 2;
+                if (isComplete) {
+                    ctx.closePath();
+                }
+
+                // 3. Dolgu Modu Aktifse İçini Dinamik Radyal Gradyanla Doldur
+                if (drawMode === 'fill') {
+                    const gradient = ctx.createRadialGradient(
+                        originX, originY - scale * 0.2, scale * 0.08,
+                        originX, originY, scale * 1.45
+                    );
+                    const alphaFactor = isComplete ? 0.42 : 0.22;
+                    gradient.addColorStop(0, `hsla(${currentHue}, ${currentSat}%, 62%, ${alphaFactor})`);
+                    gradient.addColorStop(0.55, `hsla(${currentHue}, ${currentSat}%, 48%, ${alphaFactor * 0.8})`);
+                    gradient.addColorStop(1, `hsla(${currentHue}, ${currentSat}%, 18%, ${alphaFactor * 0.45})`);
+                    ctx.fillStyle = gradient;
+                    ctx.fill();
+                }
+
+                // 4. Neon Parlayan (Glow) Çizgi Efekti
+                ctx.lineJoin = 'round';
+                ctx.lineCap = 'round';
+
+                // Dış yumuşak parlama
+                ctx.shadowColor = `hsl(${currentHue}, ${currentSat}%, 50%)`;
+                ctx.shadowBlur = 24;
+                ctx.strokeStyle = `hsla(${currentHue}, ${currentSat}%, 52%, 0.92)`;
+                ctx.lineWidth = 4;
+                ctx.stroke();
+
+                // İç parlak çekirdek çizgi
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = `hsl(${currentHue}, ${currentSat}%, 70%)`;
+                ctx.strokeStyle = `hsl(${currentHue}, ${Math.min(currentSat, 90)}%, 92%)`;
+                ctx.lineWidth = 1.6;
+                ctx.stroke();
+
+                ctx.restore();
+
+                // 5. Kalp İçi Baş Harfleri Çiz
+                drawInitials(progressRatio);
+
+                // 6. Parlak İzleme Noktası (Tracer Dot)
+                const currentPoint = curvePoints[currentIndex];
+                const px = toCanvasX(currentPoint.x);
+                const py = toCanvasY(currentPoint.y);
+
+                if (!isComplete) {
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.arc(px, py, 10, 0, Math.PI * 2);
+                    ctx.fillStyle = `hsla(${currentHue}, ${currentSat}%, 60%, 0.35)`;
+                    ctx.shadowColor = `hsl(${currentHue}, ${currentSat}%, 55%)`;
+                    ctx.shadowBlur = 16;
+                    ctx.fill();
+
+                    ctx.beginPath();
+                    ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                // 7. Arayüz Koordinat ve Yüzde Bilgilerini Güncelle
+                coordReadout.textContent = `(x: ${currentPoint.x.toFixed(2)}, y: ${currentPoint.y.toFixed(2)})`;
+                const pct = Math.min(100, Math.round(progressRatio * 100));
+                progressText.textContent = `${pct}%`;
+            } else {
+                drawInitials(0);
+            }
+        }
+
+        // Animasyon Döngüsü
+        function animate() {
+            if (isPlaying) {
+                const baseSpeed = 6;
+                animationProgress += baseSpeed * speedMultiplier;
+
+                if (animationProgress >= curvePoints.length - 1) {
+                    animationProgress = curvePoints.length - 1;
+                    isPlaying = false;
+                    updatePlayButtonUI();
+                }
+                drawFrame();
+            }
+            animationFrameId = requestAnimationFrame(animate);
+        }
+
+        // Oynat/Duraklat Buton Görünümünü Güncelle
+        function updatePlayButtonUI() {
+            if (isPlaying) {
+                playIcon.classList.add('hidden');
+                pauseIcon.classList.remove('hidden');
+                playPauseText.textContent = 'Duraklat';
+            } else {
+                playIcon.classList.remove('hidden');
+                pauseIcon.classList.add('hidden');
+                playPauseText.textContent = (animationProgress >= curvePoints.length - 1) ? 'Tekrar Oynat' : 'Oynat';
+            }
+        }
+
+        // Olay Dinleyicileri (Event Listeners)
+        playPauseBtn.addEventListener('click', () => {
+            if (!isPlaying && animationProgress >= curvePoints.length - 1) {
+                animationProgress = 0;
+            }
+            isPlaying = !isPlaying;
+            updatePlayButtonUI();
+        });
+
+        restartBtn.addEventListener('click', () => {
+            animationProgress = 0;
+            isPlaying = true;
+            updatePlayButtonUI();
+            drawFrame();
+        });
+
+        speedSlider.addEventListener('input', (e) => {
+            speedMultiplier = parseFloat(e.target.value);
+            speedValue.textContent = `${speedMultiplier.toFixed(1)}x`;
+        });
+
+        hueSlider.addEventListener('input', (e) => {
+            currentHue = parseInt(e.target.value, 10);
+            applyColorTheme();
+            drawFrame();
+        });
+
+        satSlider.addEventListener('input', (e) => {
+            currentSat = parseInt(e.target.value, 10);
+            applyColorTheme();
+            drawFrame();
+        });
+
+        initialsInput.addEventListener('input', (e) => {
+            initialsText = e.target.value;
+            drawFrame();
+        });
+
+        autoInfinityToggle.addEventListener('change', (e) => {
+            autoInfinity = e.target.checked;
+            drawFrame();
+        });
+
+        fontSizeSlider.addEventListener('input', (e) => {
+            initialsSize = parseInt(e.target.value, 10);
+            fontSizeValue.textContent = `${initialsSize}px`;
+            drawFrame();
+        });
+
+        textFadeBtn.addEventListener('click', () => {
+            textMode = 'fade';
+            textFadeBtn.className = 'py-1.5 px-2 rounded-lg text-[11px] font-medium transition-all bg-zinc-800 text-white shadow-sm';
+            textAlwaysBtn.className = 'py-1.5 px-2 rounded-lg text-[11px] font-medium transition-all text-zinc-400 hover:text-zinc-200';
+            drawFrame();
+        });
+
+        textAlwaysBtn.addEventListener('click', () => {
+            textMode = 'always';
+            textAlwaysBtn.className = 'py-1.5 px-2 rounded-lg text-[11px] font-medium transition-all bg-zinc-800 text-white shadow-sm';
+            textFadeBtn.className = 'py-1.5 px-2 rounded-lg text-[11px] font-medium transition-all text-zinc-400 hover:text-zinc-200';
+            drawFrame();
+        });
+
+        modeLineBtn.addEventListener('click', () => {
+            drawMode = 'line';
+            modeLineBtn.className = 'py-1.5 px-2.5 rounded-lg text-xs font-medium transition-all bg-zinc-800 text-white shadow-sm';
+            modeLineBtn.style.backgroundColor = '';
+            modeFillBtn.className = 'py-1.5 px-2.5 rounded-lg text-xs font-medium transition-all text-zinc-400 hover:text-zinc-200';
+            modeFillBtn.style.backgroundColor = '';
+            drawFrame();
+        });
+
+        modeFillBtn.addEventListener('click', () => {
+            drawMode = 'fill';
+            modeFillBtn.className = 'py-1.5 px-2.5 rounded-lg text-xs font-medium transition-all text-white shadow-sm';
+            modeFillBtn.style.backgroundColor = `hsla(${currentHue}, ${currentSat}%, 45%, 0.9)`;
+            modeLineBtn.className = 'py-1.5 px-2.5 rounded-lg text-xs font-medium transition-all text-zinc-400 hover:text-zinc-200';
+            modeLineBtn.style.backgroundColor = '';
+            drawFrame();
+        });
+
+        window.addEventListener('resize', resizeCanvas);
+
+        window.addEventListener('load', () => {
+            applyColorTheme();
+            resizeCanvas();
+            updatePlayButtonUI();
+            animate();
+        });
+    </script>
+</body>
+</html>
